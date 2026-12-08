@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\ProvinceController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/health', fn () => response()->json(['status' => 'ok']));
+Route::apiResource('provinces', ProvinceController::class);
