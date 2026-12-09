@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\CityRequest;
 use App\Http\Resources\CityResource;
 use App\Models\City;
 use App\Models\Province;
-use Illuminate\Http\Request;
 
 class CityController extends Controller
 {
@@ -22,9 +22,9 @@ class CityController extends Controller
         );
     }
 
-    public function store(Request $request)
+    public function store(CityRequest $request)
     {
-        $city = City::create($request->all());
+        $city = City::create($request->validated());
 
         return new CityResource($city);
     }
@@ -36,15 +36,17 @@ class CityController extends Controller
         return new CityResource($city);
     }
 
-    public function update(Request $request, City $city)
+    public function update(CityRequest $request, City $city)
     {
-        $city->update($request->all());
+        $city->update($request->validated());
 
         return new CityResource($city);
     }
 
     public function destroy(City $city)
     {
+        abort_if($city->districts()->exists(), 409, 'City still has districts.');
+
         $city->delete();
 
         return response()->noContent();
