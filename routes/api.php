@@ -18,9 +18,26 @@ Route::prefix('auth')->group(function () {
     });
 });
 
-Route::apiResource('provinces', ProvinceController::class);
-Route::apiResource('cities', CityController::class);
-Route::apiResource('districts', DistrictController::class);
+Route::middleware('auth:api')->group(function () {
+    // Provinces read: semua user login
+    Route::apiResource('provinces', ProvinceController::class)->only(['index', 'show']);
+    Route::get('provinces/{province}/cities', [CityController::class, 'provinceCities']);
 
-Route::get('provinces/{province}/cities', [CityController::class, 'provinceCities']);
-Route::get('cities/{city}/districts', [DistrictController::class, 'cityDistricts']);
+    // Cities read: semua user login
+    Route::apiResource('cities', CityController::class)->only(['index', 'show']);
+    Route::get('cities/{city}/districts', [DistrictController::class, 'cityDistricts']);
+
+    // Districts read: semua user login
+    Route::apiResource('districts', DistrictController::class)->only(['index', 'show']);
+
+    // Provinces write: hanya admin
+    Route::middleware('can:manage-provinces')->group(function () {
+        Route::apiResource('provinces', ProvinceController::class)->except(['index', 'show']);
+    });
+
+    // Cities & Districts write: admin dan operator
+    Route::middleware('can:manage-regions')->group(function () {
+        Route::apiResource('cities', CityController::class)->except(['index', 'show']);
+        Route::apiResource('districts', DistrictController::class)->except(['index', 'show']);
+    });
+});
