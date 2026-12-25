@@ -6,8 +6,7 @@
 **Mata Kuliah:** Pemrograman Web Service
 **Framework:** Laravel 13 · Database `webservice-laravel` (MariaDB/XAMPP)
 
-Project ini merupakan lanjutan praktikum Pertemuan 9 & 10 (CRUD Province) dan dikembangkan untuk
-**Tugas 1 (City)** dan **Tugas 2 (District)**.
+Project ini merupakan implementasi REST API berjenjang untuk data wilayah **Province**, **City** (Tugas 1), **District** (Tugas 2), serta **Autentikasi JWT dan Hak Akses RBAC & Restore Data** (Tugas 3).
 
 ---
 
@@ -56,6 +55,7 @@ Nomor **29** pada tabel provinsi = **Gorontalo**, dengan kode wilayah Kemendagri
 composer install
 cp .env.example .env
 php artisan key:generate
+php artisan jwt:secret
 php artisan migrate:fresh --seed
 php artisan serve
 ```
@@ -147,3 +147,90 @@ Semua URL diawali `/api`.
 | Seeder | `database/seeders/{Province,City,District}Seeder.php` |
 | Route | `routes/api.php` |
 | JSON error handler | `bootstrap/app.php` |
+
+---
+
+## Tugas 3: Mengamankan API Wilayah dengan JWT dan Hak Akses
+
+### 1. Akun Pengguna Uji (Seeder)
+
+| Email | Password | Role |
+| :--- | :--- | :--- |
+| `admin@example.com` | `admin123` | `admin` |
+| `operator@example.com` | `operator123` | `operator` |
+| `user@example.com` | `user123` | `user` |
+
+Kolom `role` dilindungi dari mass-assignment (tidak dimasukkan ke `#[Fillable]`).
+
+### 2. Tabel Hak Akses
+
+| Endpoint | Tanpa Token | user | operator | admin |
+| :--- | :---: | :---: | :---: | :---: |
+| `GET` semua endpoint provinces, cities, districts | `401` | `200` | `200` | `200` |
+| `POST`, `PUT`, `PATCH`, `DELETE` `/api/provinces` | `401` | `403` | `403` | `201` / `200` / `204` |
+| `POST`, `PUT`, `PATCH`, `DELETE` `/api/cities` dan `/api/districts` | `401` | `403` | `201` / `200` / `204` | `201` / `200` / `204` |
+| `POST` `/api/cities/{id}/restore` dan `/api/districts/{id}/restore` | `401` | `403` | `403` | `200` |
+
+### 3. Gate Otorisasi
+
+* `manage-provinces`: Dibatasi khusus untuk akun dengan peran `admin`.
+* `manage-regions`: Diizinkan untuk akun dengan peran `admin` dan `operator`.
+* `restore-regions`: Dibatasi khusus untuk akun dengan peran `admin`.
+
+### 4. Contoh Respons Restore Berhasil (200)
+
+#### a. Restore City (Admin)
+Request: `POST /api/cities/7/restore` dengan token **admin**
+
+**Status:** `200 OK`
+```json
+{
+  "data": {
+    "id": 7,
+    "province_id": 3,
+    "code": "75.99",
+    "name": "Kota Uji Gorontalo",
+    "created_at": "2026-12-25T11:47:28.000000Z",
+    "updated_at": "2026-12-25T11:47:28.000000Z"
+  }
+}
+```
+
+#### b. Restore District (Admin)
+Request: `POST /api/districts/15/restore` dengan token **admin**
+
+**Status:** `200 OK`
+```json
+{
+  "data": {
+    "id": 15,
+    "city_id": 7,
+    "code": "75.99.01",
+    "name": "Kecamatan Uji Gorontalo",
+    "created_at": "2026-12-25T11:47:28.000000Z",
+    "updated_at": "2026-12-25T11:47:28.000000Z"
+  }
+}
+```
+
+### 5. Contoh Respons Restore Ditolak (409)
+
+#### a. Restore City saat Province Induk Terhapus
+Request: `POST /api/cities/{id}/restore` saat data provinsinya berstatus soft-deleted
+
+**Status:** `409 Conflict`
+```json
+{
+  "message": "Province is deleted."
+}
+```
+
+#### b. Restore District saat City Induk Terhapus
+Request: `POST /api/districts/{id}/restore` saat data kotanya berstatus soft-deleted
+
+**Status:** `409 Conflict`
+```json
+{
+  "message": "City is deleted."
+}
+```
